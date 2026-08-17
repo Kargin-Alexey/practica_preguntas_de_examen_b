@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+from werkzeug.security import check_password_hash
+
+from webapp import create_app, get_db
+
+
+@pytest.fixture()
+def app(tmp_path):
+    return create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "test-secret",
+            "DATABASE": str(tmp_path / "test.sqlite3"),
+        }
+    )
+
+
+@pytest.fixture()
+def client(app):
+    return app.test_client()
+
+
+def csrf(client) -> str:
+    with client.session_transaction() as session:
+        return session["csrf_token"]
+
+
+def test_public_pages_load(client):
+    for path in ["/", "/practica", "/temas", "/perfil", "/acerca", "/registro", "/ingresar"]:
+        response = client.get(path)
+        assert response.status_code == 200
+        assert b"Pr" in response.data
+
+
+def test_registration_hashes_password_and_imports_guest_progress(app, client):
+    client.get("/registro")
+    progress = {
+        "version": 1,
+        "stats": {"1": {"shown": 1, "mistakes": 0, "correctStreak": 1}},
+        "totalAnswered": 1,
+    }
+    response = client.post(
+        "/registro",
+        data={
+            "csrf_token": csrf(client),
+            "username": "mate",
+            "password": "ruta",
+            "guest_progress": json.dumps(progress),
+        },
+    )
+    assert response.status_code == 302
+    with app.app_context():
+        user = get_db().execute("SELECT * FROM users WHERE username_key = 'mate'").fetchone()
+        assert user is not None
+        assert user["password_hash"] != "ruta"
+        assert check_password_hash(user["password_hash"], "ruta")
+        saved = get_db().execute(
+            "SELECT payload FROM user_progress WHERE user_id = ?", (user["id"],)
+        ).fetchone()
+        assert json.loads(saved["payload"])["totalAnswered"] == 1
+
+
+def test_login_and_progress_sync(client):
+    client.get("/registro")
+    client.post(
+        "/registro",
+        data={"csrf_token": csrf(client), "username": "alex", "password": "123"},
+    )
+    payload = {"version": 1, "stats": {}, "totalAnswered": 7}
+    response = client.put(
+        "/api/progress",
+        json=payload,
+        headers={"X-CSRF-Token": csrf(client)},
+    )
+    assert response.status_code == 200
+    assert client.get("/api/progress").get_json()["progress"]["totalAnswered"] == 7
+
+    client.post("/salir", data={"csrf_token": csrf(client)})
+    client.get("/ingresar")
+    response = client.post(
+        "/ingresar",
+        data={"csrf_token": csrf(client), "username": "ALEX", "password": "123"},
+    )
+    assert response.status_code == 302
+    assert client.get("/api/progress").get_json()["progress"]["totalAnswered"] == 7
+
+
+def test_progress_requires_login(client):
+    assert client.get("/api/progress").status_code == 401
+
+
+def test_health(client):
+    assert client.get("/health").get_json() == {"status": "ok"}

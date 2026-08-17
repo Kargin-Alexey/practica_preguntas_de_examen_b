@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set is_register = mode == 'register' %}
+{% block title %}{{ 'Crear cuenta' if is_register else 'Ingresar' }} · Práctica B{% endblock %}
+{% block shell_class %}auth-shell{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <a class="back-link" href="{{ url_for('home') }}">← Volver</a>
+  <span class="eyebrow">{{ 'Sincronizá tu progreso' if is_register else 'Bienvenido de nuevo' }}</span>
+  <h1>{{ 'Crear cuenta' if is_register else 'Ingresar' }}</h1>
+  <p>{{ 'Elegí cualquier usuario y contraseña. No necesitamos tu email.' if is_register else 'Usá el usuario y la contraseña que elegiste.' }}</p>
+
+  <form method="post" class="auth-form" {% if is_register %}data-registration-form{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if is_register %}<input type="hidden" name="guest_progress" value="">{% endif %}
+    <label>Usuario
+      <input name="username" autocomplete="username" maxlength="64" value="{{ username or '' }}" required autofocus>
+    </label>
+    <label>Contraseña
+      <input name="password" type="password" autocomplete="{{ 'new-password' if is_register else 'current-password' }}" maxlength="256" required>
+    </label>
+    <button class="primary-button" type="submit">{{ 'Crear cuenta' if is_register else 'Ingresar' }}</button>
+  </form>
+
+  {% if is_register %}
+    <div class="auth-note"><strong>Guardala bien.</strong> No pedimos email y no podemos recuperar la contraseña.</div>
+    <p class="auth-switch">¿Ya tenés una cuenta? <a href="{{ url_for('login') }}">Ingresá</a></p>
+  {% else %}
+    <p class="auth-switch">¿Todavía no tenés cuenta? <a href="{{ url_for('register') }}">Creala</a></p>
+  {% endif %}
+</section>
+{% endblock %}

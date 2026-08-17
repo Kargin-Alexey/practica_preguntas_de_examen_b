@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Mi progreso · Práctica B{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <span class="eyebrow">Tu recorrido</span>
+  <h1>Mi progreso</h1>
+</section>
+
+<section class="profile-score">
+  <div class="score-ring"><strong id="accuracy-value">0%</strong><span>correctas</span></div>
+  <div class="score-copy"><strong id="profile-answered">0 preguntas</strong><span id="profile-streak">Racha actual: 0</span></div>
+</section>
+
+<section class="stat-grid">
+  <div><strong id="profile-correct">0</strong><span>Respuestas correctas</span></div>
+  <div><strong id="profile-best">0</strong><span>Mejor racha</span></div>
+  <div><strong id="profile-gaps">0</strong><span>Para repasar</span></div>
+  <div><strong id="profile-mastered">0</strong><span>Dominadas</span></div>
+</section>
+
+{% if current_user %}
+<section class="account-card compact-card">
+  <span class="account-kicker">Cuenta</span>
+  <h2>{{ current_user['username'] }}</h2>
+  <p><span class="sync-dot"></span> Tu progreso está sincronizado.</p>
+  <form method="post" action="{{ url_for('logout') }}" data-clear-local-on-logout>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="ghost-button danger-text" type="submit">Cerrar sesión</button>
+  </form>
+</section>
+{% else %}
+<section class="account-card compact-card">
+  <span class="account-kicker">Solo en este dispositivo</span>
+  <h2>Sincronizá tu progreso</h2>
+  <p>Creá una cuenta para continuar desde otro teléfono o computadora.</p>
+  <div class="auth-actions">
+    <a class="secondary-button" href="{{ url_for('login') }}">Ingresar</a>
+    <a class="ghost-button" href="{{ url_for('register') }}">Crear cuenta</a>
+  </div>
+</section>
+{% endif %}
+
+<button id="reset-progress" class="text-button danger-text" type="button">Borrar mi progreso</button>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/profile.js') }}"></script>{% endblock %}
