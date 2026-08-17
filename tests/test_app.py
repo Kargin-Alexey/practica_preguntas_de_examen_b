@@ -3,9 +3,10 @@ from __future__ import annotations
 import json
 
 import pytest
+from sqlalchemy import select
 from werkzeug.security import check_password_hash
 
-from webapp import create_app, get_db
+from webapp import create_app, get_db, user_progress, users
 
 
 @pytest.fixture()
@@ -54,13 +55,17 @@ def test_registration_hashes_password_and_imports_guest_progress(app, client):
     )
     assert response.status_code == 302
     with app.app_context():
-        user = get_db().execute("SELECT * FROM users WHERE username_key = 'mate'").fetchone()
+        user = get_db().execute(
+            select(users).where(users.c.username_key == "mate")
+        ).mappings().first()
         assert user is not None
         assert user["password_hash"] != "ruta"
         assert check_password_hash(user["password_hash"], "ruta")
         saved = get_db().execute(
-            "SELECT payload FROM user_progress WHERE user_id = ?", (user["id"],)
-        ).fetchone()
+            select(user_progress.c.payload).where(
+                user_progress.c.user_id == user["id"]
+            )
+        ).mappings().first()
         assert json.loads(saved["payload"])["totalAnswered"] == 1
 
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 import secrets
-import sqlite3
 from functools import wraps
 from pathlib import Path
 from typing import Any, Callable, TypeVar
@@ -21,10 +20,48 @@ from flask import (
     url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    create_engine,
+    event,
+    func,
+    insert,
+    select,
+    update,
+)
+from sqlalchemy.dialects.mysql import LONGTEXT
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import IntegrityError
 
 
 View = TypeVar("View", bound=Callable[..., Any])
 MAX_PROGRESS_BYTES = 750_000
+metadata = MetaData()
+users = Table(
+    "users",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("username", String(64), nullable=False),
+    Column("username_key", String(64), nullable=False, unique=True),
+    Column("password_hash", Text, nullable=False),
+    Column("created_at", DateTime, nullable=False, server_default=func.current_timestamp()),
+)
+user_progress = Table(
+    "user_progress",
+    metadata,
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("payload", Text().with_variant(LONGTEXT(), "mysql"), nullable=False),
+    Column(
+        "updated_at", DateTime, nullable=False, server_default=func.current_timestamp()
+    ),
+)
 
 
 def create_app(test_config: dict[str, Any] | None = None) -> Flask:
@@ -32,7 +69,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     default_database = Path(app.instance_path) / "practica.sqlite3"
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("APP_SECRET", "dev-only-change-me"),
-        DATABASE=os.environ.get("DATABASE_PATH", str(default_database)),
+        DATABASE_URL=os.environ.get("DATABASE_URL")
+        or database_url_from_path(os.environ.get("DATABASE_PATH", str(default_database))),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
@@ -41,7 +79,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
-    Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
+    if test_config and "DATABASE" in test_config and "DATABASE_URL" not in test_config:
+        app.config["DATABASE_URL"] = database_url_from_path(test_config["DATABASE"])
+
+    app.extensions["database_engine"] = make_engine(app.config["DATABASE_URL"])
     app.teardown_appcontext(close_db)
     with app.app_context():
         init_db()
@@ -52,8 +93,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         user_id = session.get("user_id")
         if user_id:
             g.user = get_db().execute(
-                "SELECT id, username, created_at FROM users WHERE id = ?", (user_id,)
-            ).fetchone()
+                select(users.c.id, users.c.username, users.c.created_at).where(
+                    users.c.id == user_id
+                )
+            ).mappings().first()
 
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             expected = session.get("csrf_token")
@@ -104,15 +147,16 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         error = validate_credentials(username, password)
         if not error:
             try:
-                cursor = get_db().execute(
-                    "INSERT INTO users (username, username_key, password_hash) VALUES (?, ?, ?)",
-                    (
-                        username,
-                        username.casefold(),
-                        generate_password_hash(password, method="pbkdf2:sha256:600000"),
-                    ),
+                result = get_db().execute(
+                    insert(users).values(
+                        username=username,
+                        username_key=username.casefold(),
+                        password_hash=generate_password_hash(
+                            password, method="pbkdf2:sha256:600000"
+                        ),
+                    )
                 )
-                user_id = int(cursor.lastrowid)
+                user_id = int(result.inserted_primary_key[0])
                 guest_progress = parse_guest_progress(request.form.get("guest_progress", ""))
                 if guest_progress is not None:
                     save_progress(user_id, guest_progress)
@@ -122,7 +166,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 session["csrf_token"] = secrets.token_urlsafe(24)
                 flash("Tu cuenta está lista. El progreso ya puede sincronizarse.", "success")
                 return redirect(url_for("home"))
-            except sqlite3.IntegrityError:
+            except IntegrityError:
+                get_db().rollback()
                 error = "Ese usuario ya existe. Probá con otro."
 
         flash(error, "error")
@@ -138,9 +183,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         user = get_db().execute(
-            "SELECT id, username, password_hash FROM users WHERE username_key = ?",
-            (username.casefold(),),
-        ).fetchone()
+            select(users.c.id, users.c.username, users.c.password_hash).where(
+                users.c.username_key == username.casefold()
+            )
+        ).mappings().first()
         if not user or not check_password_hash(user["password_hash"], password):
             flash("El usuario o la contraseña no coinciden.", "error")
             return render_template(
@@ -162,9 +208,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @login_required
     def get_progress() -> Any:
         row = get_db().execute(
-            "SELECT payload, updated_at FROM user_progress WHERE user_id = ?",
-            (g.user["id"],),
-        ).fetchone()
+            select(user_progress.c.payload, user_progress.c.updated_at).where(
+                user_progress.c.user_id == g.user["id"]
+            )
+        ).mappings().first()
         return jsonify(
             {
                 "progress": json.loads(row["payload"]) if row else None,
@@ -189,27 +236,46 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     @app.get("/health")
     def health() -> Any:
-        get_db().execute("SELECT 1").fetchone()
+        get_db().execute(select(1)).fetchone()
         return jsonify({"status": "ok"})
 
     return app
 
 
-def get_db() -> sqlite3.Connection:
-    if "db" not in g:
-        connection = sqlite3.connect(
-            current_app_config("DATABASE"), detect_types=sqlite3.PARSE_DECLTYPES
+def database_url_from_path(path: str) -> str:
+    database_path = Path(path).expanduser().resolve()
+    database_path.parent.mkdir(parents=True, exist_ok=True)
+    return f"sqlite:///{database_path}"
+
+
+def normalize_database_url(url: str) -> str:
+    if url.startswith("mysql://"):
+        return "mysql+pymysql://" + url.removeprefix("mysql://")
+    return url
+
+
+def make_engine(url: str) -> Engine:
+    normalized_url = normalize_database_url(url)
+    engine = create_engine(normalized_url, pool_pre_ping=True)
+    if normalized_url.startswith("sqlite:"):
+        event.listen(
+            engine,
+            "connect",
+            lambda dbapi_connection, _: dbapi_connection.execute("PRAGMA foreign_keys=ON"),
         )
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        g.db = connection
+    return engine
+
+
+def get_db() -> Connection:
+    if "db" not in g:
+        g.db = get_engine().connect()
     return g.db
 
 
-def current_app_config(key: str) -> Any:
+def get_engine() -> Engine:
     from flask import current_app
 
-    return current_app.config[key]
+    return current_app.extensions["database_engine"]
 
 
 def close_db(_: BaseException | None = None) -> None:
@@ -219,27 +285,7 @@ def close_db(_: BaseException | None = None) -> None:
 
 
 def init_db() -> None:
-    database = get_db()
-    database.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT NOT NULL,
-            username_key TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        );
-        CREATE TABLE IF NOT EXISTS user_progress (
-            user_id INTEGER PRIMARY KEY,
-            payload TEXT NOT NULL,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        );
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_key
-            ON users(username_key);
-        """
-    )
-    database.commit()
+    metadata.create_all(get_engine())
 
 
 def validate_credentials(username: str, password: str) -> str | None:
@@ -264,16 +310,20 @@ def parse_guest_progress(raw_value: str) -> dict[str, Any] | None:
 
 def save_progress(user_id: int, payload: dict[str, Any]) -> None:
     encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-    get_db().execute(
-        """
-        INSERT INTO user_progress (user_id, payload, updated_at)
-        VALUES (?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(user_id) DO UPDATE SET
-            payload = excluded.payload,
-            updated_at = CURRENT_TIMESTAMP
-        """,
-        (user_id, encoded),
-    )
+    database = get_db()
+    exists = database.execute(
+        select(user_progress.c.user_id).where(user_progress.c.user_id == user_id)
+    ).first()
+    if exists:
+        database.execute(
+            update(user_progress)
+            .where(user_progress.c.user_id == user_id)
+            .values(payload=encoded, updated_at=func.current_timestamp())
+        )
+    else:
+        database.execute(
+            insert(user_progress).values(user_id=user_id, payload=encoded)
+        )
 
 
 def login_required(view: View) -> View:

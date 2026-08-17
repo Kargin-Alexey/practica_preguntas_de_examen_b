@@ -24,6 +24,19 @@ El sitio quedará disponible en `http://localhost:8000`.
 
 La base SQLite se guarda en el volumen `practica-data`.
 
+## Railway con MySQL
+
+En Railway, agregá un servicio MySQL y configurá el servicio web con:
+
+```text
+DATABASE_URL=${{MySQL.MYSQL_URL}}
+APP_SECRET=<cadena-aleatoria-larga>
+PORT=8000
+```
+
+Las tablas se crean automáticamente al arrancar. El volumen `/data` solo es
+necesario cuando se usa SQLite; con MySQL el servicio web no requiere volumen.
+
 ## Desarrollo local
 
 ```bash
