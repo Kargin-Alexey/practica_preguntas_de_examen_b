@@ -43,6 +43,7 @@ def test_registration_hashes_password_and_imports_guest_progress(app, client):
         "version": 1,
         "stats": {"1": {"shown": 1, "mistakes": 0, "correctStreak": 1}},
         "totalAnswered": 1,
+        "favoriteIds": [1, 12],
     }
     response = client.post(
         "/registro",
@@ -67,6 +68,7 @@ def test_registration_hashes_password_and_imports_guest_progress(app, client):
             )
         ).mappings().first()
         assert json.loads(saved["payload"])["totalAnswered"] == 1
+        assert json.loads(saved["payload"])["favoriteIds"] == [1, 12]
 
 
 def test_login_and_progress_sync(client):
@@ -75,7 +77,7 @@ def test_login_and_progress_sync(client):
         "/registro",
         data={"csrf_token": csrf(client), "username": "alex", "password": "123"},
     )
-    payload = {"version": 1, "stats": {}, "totalAnswered": 7}
+    payload = {"version": 1, "stats": {}, "totalAnswered": 7, "favoriteIds": [42]}
     response = client.put(
         "/api/progress",
         json=payload,
@@ -83,6 +85,7 @@ def test_login_and_progress_sync(client):
     )
     assert response.status_code == 200
     assert client.get("/api/progress").get_json()["progress"]["totalAnswered"] == 7
+    assert client.get("/api/progress").get_json()["progress"]["favoriteIds"] == [42]
 
     client.post("/salir", data={"csrf_token": csrf(client)})
     client.get("/ingresar")
@@ -92,6 +95,7 @@ def test_login_and_progress_sync(client):
     )
     assert response.status_code == 302
     assert client.get("/api/progress").get_json()["progress"]["totalAnswered"] == 7
+    assert client.get("/api/progress").get_json()["progress"]["favoriteIds"] == [42]
 
 
 def test_progress_requires_login(client):

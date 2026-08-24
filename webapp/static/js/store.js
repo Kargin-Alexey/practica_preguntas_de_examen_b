@@ -19,6 +19,7 @@
       bestStreak: 0,
       stats: {},
       retryQueue: [],
+      favoriteIds: [],
       deck: [],
       deckIndex: 0,
       currentQuestionId: null,
@@ -28,7 +29,16 @@
 
   function normalize(value) {
     if (!value || value.version !== 1 || typeof value.stats !== "object") return freshState();
-    return { ...freshState(), ...value, stats: value.stats || {}, retryQueue: value.retryQueue || [] };
+    const favoriteIds = Array.isArray(value.favoriteIds)
+      ? [...new Set(value.favoriteIds.map(Number).filter(Number.isFinite))]
+      : [];
+    return {
+      ...freshState(),
+      ...value,
+      stats: value.stats || {},
+      retryQueue: Array.isArray(value.retryQueue) ? value.retryQueue : [],
+      favoriteIds,
+    };
   }
 
   function read() {
@@ -114,6 +124,18 @@
     return "learning";
   }
 
+  function isFavorite(state, questionId) {
+    return state.favoriteIds.some((id) => Number(id) === Number(questionId));
+  }
+
+  function toggleFavorite(state, questionId) {
+    const id = Number(questionId);
+    state.favoriteIds = isFavorite(state, id)
+      ? state.favoriteIds.filter((favoriteId) => Number(favoriteId) !== id)
+      : [...state.favoriteIds, id];
+    return isFavorite(state, id);
+  }
+
   function shuffled(values) {
     const result = [...values];
     for (let index = result.length - 1; index > 0; index -= 1) {
@@ -140,6 +162,6 @@
   const ready = initializeSync();
   window.PracticaStore = {
     KEY, authenticated, username, csrf, ready, read, write, clear, freshState,
-    loadContent, questionStatus, shuffled, escapeHtml,
+    loadContent, questionStatus, isFavorite, toggleFavorite, shuffled, escapeHtml,
   };
 })();

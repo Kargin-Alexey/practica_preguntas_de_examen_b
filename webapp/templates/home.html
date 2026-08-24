@@ -13,6 +13,11 @@
 </section>
 
 <section class="home-grid" aria-label="Accesos principales">
+  <a class="home-tile" href="{{ url_for('practice') }}?favoritos=1">
+    <span class="tile-icon tile-favorite">★</span>
+    <span><strong>Preguntas favoritas</strong><small id="home-favorites-copy">Todavía no guardaste preguntas</small></span>
+    <span aria-hidden="true">›</span>
+  </a>
   <a class="home-tile" href="{{ url_for('topics') }}">
     <span class="tile-icon tile-map">▦</span>
     <span><strong>Mapa de temas</strong><small>Encontrá tus puntos débiles</small></span>

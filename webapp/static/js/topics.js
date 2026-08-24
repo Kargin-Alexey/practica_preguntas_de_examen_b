@@ -19,8 +19,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   list.innerHTML = summaries.map(({ topic, counts, total }) => {
     const width = (value) => `${(value / total) * 100}%`;
     const weakLink = counts.gap || counts.learning
-      ? `<a class="weak-link" href="/practica?tema=${encodeURIComponent(topic.slug)}&debiles=1">Practicar puntos débiles</a>`
-      : `<a href="/practica?tema=${encodeURIComponent(topic.slug)}">Practicar tema</a>`;
+      ? `<a class="weak-link" href="/practica?tema=${encodeURIComponent(topic.slug)}&debiles=1">Puntos débiles</a>`
+      : "";
     return `<article class="topic-card">
       <div class="topic-card-top">
         <div><h2>${store.escapeHtml(topic.name)}</h2><p>${total} preguntas</p></div>
@@ -33,7 +33,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span class="bar-unseen" style="width:${width(counts.unseen)}"></span>
       </div>
       <div class="topic-legend"><span>${counts.mastered} dominadas</span><span>${counts.learning} aprendiendo</span><span>${counts.unseen} sin ver</span></div>
-      <div class="topic-actions"><a href="/temas/${encodeURIComponent(topic.slug)}">Ver detalle</a>${weakLink}</div>
+      <div class="topic-actions">
+        <a href="/temas/${encodeURIComponent(topic.slug)}">Ver detalle</a>
+        <div><a class="practice-topic-link" href="/practica?tema=${encodeURIComponent(topic.slug)}">Practicar tema</a>${weakLink}</div>
+      </div>
     </article>`;
   }).join("");
 });

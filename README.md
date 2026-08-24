@@ -8,6 +8,8 @@ de examen teórico de conducción Categoría B de la Ciudad de Buenos Aires
 
 - Práctica ilimitada con respuesta inmediata.
 - Repetición de errores después de 10 a 20 preguntas.
+- Preguntas favoritas con un modo de práctica separado.
+- Práctica de todos los temas por separado.
 - Mapa de progreso por temas.
 - Uso sin cuenta con progreso guardado en el dispositivo.
 - Cuenta opcional con usuario y contraseña para sincronizar el progreso.
