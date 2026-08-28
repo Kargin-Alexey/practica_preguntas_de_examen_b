@@ -6,7 +6,13 @@ import pytest
 from sqlalchemy import select
 from werkzeug.security import check_password_hash
 
-from webapp import create_app, get_db, user_progress, users
+from webapp import (
+    create_app,
+    get_db,
+    normalize_database_url,
+    user_progress,
+    users,
+)
 
 
 @pytest.fixture()
@@ -55,6 +61,9 @@ def test_registration_hashes_password_and_imports_guest_progress(app, client):
         },
     )
     assert response.status_code == 302
+    assert "Expires=" in response.headers["Set-Cookie"]
+    with client.session_transaction() as browser_session:
+        assert browser_session.permanent is True
     with app.app_context():
         user = get_db().execute(
             select(users).where(users.c.username_key == "mate")
@@ -104,3 +113,36 @@ def test_progress_requires_login(client):
 
 def test_health(client):
     assert client.get("/health").get_json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize(
+    ("source", "normalized"),
+    [
+        ("mysql://host/db", "mysql+pymysql://host/db"),
+        ("postgres://host/db", "postgresql+psycopg://host/db"),
+        ("postgresql://host/db", "postgresql+psycopg://host/db"),
+        ("sqlite:///db.sqlite3", "sqlite:///db.sqlite3"),
+    ],
+)
+def test_database_urls_use_explicit_drivers(source, normalized):
+    assert normalize_database_url(source) == normalized
+
+
+def test_login_creates_a_permanent_session(client):
+    client.get("/registro")
+    client.post(
+        "/registro",
+        data={"csrf_token": csrf(client), "username": "larga", "password": "ruta"},
+    )
+    client.post("/salir", data={"csrf_token": csrf(client)})
+    client.get("/ingresar")
+
+    response = client.post(
+        "/ingresar",
+        data={"csrf_token": csrf(client), "username": "larga", "password": "ruta"},
+    )
+
+    assert response.status_code == 302
+    assert "Expires=" in response.headers["Set-Cookie"]
+    with client.session_transaction() as browser_session:
+        assert browser_session.permanent is True

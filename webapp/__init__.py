@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
+from datetime import timedelta
 from functools import wraps
 from pathlib import Path
 from typing import Any, Callable, TypeVar
@@ -34,6 +36,7 @@ from sqlalchemy import (
     func,
     insert,
     select,
+    text,
     update,
 )
 from sqlalchemy.dialects.mysql import LONGTEXT
@@ -43,6 +46,8 @@ from sqlalchemy.exc import IntegrityError
 
 View = TypeVar("View", bound=Callable[..., Any])
 MAX_PROGRESS_BYTES = 750_000
+DEFAULT_SESSION_DAYS = 30
+SCHEMA_NAME_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*$")
 metadata = MetaData()
 users = Table(
     "users",
@@ -71,9 +76,16 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         SECRET_KEY=os.environ.get("APP_SECRET", "dev-only-change-me"),
         DATABASE_URL=os.environ.get("DATABASE_URL")
         or database_url_from_path(os.environ.get("DATABASE_PATH", str(default_database))),
+        DATABASE_SCHEMA=os.environ.get("DATABASE_SCHEMA"),
+        PERMANENT_SESSION_LIFETIME=timedelta(
+            days=int(os.environ.get("SESSION_DAYS", DEFAULT_SESSION_DAYS))
+        ),
+        SESSION_REFRESH_EACH_REQUEST=True,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
+        SESSION_COOKIE_SECURE=os.environ.get(
+            "COOKIE_SECURE", "1" if os.environ.get("RAILWAY_ENVIRONMENT") else "0"
+        ) == "1",
         MAX_CONTENT_LENGTH=1_000_000,
     )
     if test_config:
@@ -82,7 +94,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     if test_config and "DATABASE" in test_config and "DATABASE_URL" not in test_config:
         app.config["DATABASE_URL"] = database_url_from_path(test_config["DATABASE"])
 
-    app.extensions["database_engine"] = make_engine(app.config["DATABASE_URL"])
+    app.extensions["database_engine"] = make_engine(
+        app.config["DATABASE_URL"], app.config.get("DATABASE_SCHEMA")
+    )
     app.teardown_appcontext(close_db)
     with app.app_context():
         init_db()
@@ -92,6 +106,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         g.user = None
         user_id = session.get("user_id")
         if user_id:
+            session.permanent = True
             g.user = get_db().execute(
                 select(users.c.id, users.c.username, users.c.created_at).where(
                     users.c.id == user_id
@@ -162,6 +177,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                     save_progress(user_id, guest_progress)
                 get_db().commit()
                 session.clear()
+                session.permanent = True
                 session["user_id"] = user_id
                 session["csrf_token"] = secrets.token_urlsafe(24)
                 flash("Tu cuenta está lista. El progreso ya puede sincronizarse.", "success")
@@ -194,6 +210,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             ), 400
 
         session.clear()
+        session.permanent = True
         session["user_id"] = int(user["id"])
         session["csrf_token"] = secrets.token_urlsafe(24)
         flash(f"Hola, {user['username']}.", "success")
@@ -251,12 +268,23 @@ def database_url_from_path(path: str) -> str:
 def normalize_database_url(url: str) -> str:
     if url.startswith("mysql://"):
         return "mysql+pymysql://" + url.removeprefix("mysql://")
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgres://")
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
     return url
 
 
-def make_engine(url: str) -> Engine:
+def make_engine(url: str, schema: str | None = None) -> Engine:
     normalized_url = normalize_database_url(url)
     engine = create_engine(normalized_url, pool_pre_ping=True)
+    if schema and engine.dialect.name == "postgresql":
+        if not SCHEMA_NAME_PATTERN.fullmatch(schema):
+            raise ValueError("DATABASE_SCHEMA contiene un nombre inválido")
+        quoted_schema = engine.dialect.identifier_preparer.quote_schema(schema)
+        with engine.begin() as connection:
+            connection.execute(text(f"CREATE SCHEMA IF NOT EXISTS {quoted_schema}"))
+        engine = engine.execution_options(schema_translate_map={None: schema})
     if normalized_url.startswith("sqlite:"):
         event.listen(
             engine,

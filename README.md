@@ -26,18 +26,21 @@ El sitio quedará disponible en `http://localhost:8000`.
 
 La base SQLite se guarda en el volumen `practica-data`.
 
-## Railway con MySQL
+## Railway con Postgres
 
-En Railway, agregá un servicio MySQL y configurá el servicio web con:
+En Railway, conectá el servicio web al Postgres compartido con:
 
 ```text
-DATABASE_URL=${{MySQL.MYSQL_URL}}
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+DATABASE_SCHEMA=practica_b
 APP_SECRET=<cadena-aleatoria-larga>
+SESSION_DAYS=30
 PORT=8000
 ```
 
-Las tablas se crean automáticamente al arrancar. El volumen `/data` solo es
-necesario cuando se usa SQLite; con MySQL el servicio web no requiere volumen.
+Las tablas se crean automáticamente dentro del esquema propio `practica_b`,
+sin mezclarse con las de otros servicios. El volumen `/data` solo es necesario
+cuando se usa SQLite; con Postgres el servicio web no requiere volumen.
 
 ## Desarrollo local
 
