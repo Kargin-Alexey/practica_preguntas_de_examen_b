@@ -18,6 +18,15 @@
   <div><strong id="profile-mastered">0</strong><span>Dominadas</span></div>
 </section>
 
+<a class="profile-exam-card" href="{{ url_for('exams') }}">
+  <div>
+    <span class="account-kicker">Simulacros</span>
+    <strong id="profile-exams">0 de 23 aprobados</strong>
+    <small id="profile-exam-attempts">Todavía no realizaste ningún examen</small>
+  </div>
+  <span aria-hidden="true">›</span>
+</a>
+
 {% if current_user %}
 <section class="account-card compact-card">
   <span class="account-kicker">Cuenta</span>

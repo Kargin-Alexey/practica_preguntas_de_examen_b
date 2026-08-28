@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Simulacro {{ ticket_number }} · Práctica B{% endblock %}
+{% block shell_class %}exam-shell{% endblock %}
+{% block content %}
+<div id="exam-root" data-ticket-number="{{ ticket_number }}">
+  <div class="question-placeholder">Preparando el simulacro…</div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/exam.js') }}"></script>{% endblock %}

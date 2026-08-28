@@ -37,10 +37,18 @@ def csrf(client) -> str:
 
 
 def test_public_pages_load(client):
-    for path in ["/", "/practica", "/temas", "/perfil", "/acerca", "/registro", "/ingresar"]:
+    for path in [
+        "/", "/practica", "/simulacros", "/simulacros/1", "/temas",
+        "/perfil", "/acerca", "/registro", "/ingresar",
+    ]:
         response = client.get(path)
         assert response.status_code == 200
         assert b"Pr" in response.data
+
+
+def test_unknown_exam_ticket_is_not_found(client):
+    assert client.get("/simulacros/0").status_code == 404
+    assert client.get("/simulacros/24").status_code == 404
 
 
 def test_registration_hashes_password_and_imports_guest_progress(app, client):

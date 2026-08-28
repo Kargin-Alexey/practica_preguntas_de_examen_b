@@ -47,6 +47,7 @@ from sqlalchemy.exc import IntegrityError
 View = TypeVar("View", bound=Callable[..., Any])
 MAX_PROGRESS_BYTES = 750_000
 DEFAULT_SESSION_DAYS = 30
+EXAM_TICKET_COUNT = 23
 SCHEMA_NAME_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*$")
 metadata = MetaData()
 users = Table(
@@ -135,6 +136,18 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @app.get("/practica")
     def practice() -> str:
         return render_template("practice.html", page="practice")
+
+    @app.get("/simulacros")
+    def exams() -> str:
+        return render_template("exams.html", page="exams")
+
+    @app.get("/simulacros/<int:ticket_number>")
+    def exam(ticket_number: int) -> str:
+        if not 1 <= ticket_number <= EXAM_TICKET_COUNT:
+            abort(404)
+        return render_template(
+            "exam.html", page="exam", ticket_number=ticket_number
+        )
 
     @app.get("/temas")
     def topics() -> str:

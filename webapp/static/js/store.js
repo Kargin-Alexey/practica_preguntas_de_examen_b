@@ -24,6 +24,9 @@
       deckIndex: 0,
       currentQuestionId: null,
       lastQuestionId: null,
+      examProgress: {},
+      activeExam: null,
+      lastExamResult: null,
     };
   }
 
@@ -32,12 +35,18 @@
     const favoriteIds = Array.isArray(value.favoriteIds)
       ? [...new Set(value.favoriteIds.map(Number).filter(Number.isFinite))]
       : [];
+    const examProgress = value.examProgress && typeof value.examProgress === "object"
+      ? value.examProgress
+      : {};
     return {
       ...freshState(),
       ...value,
       stats: value.stats || {},
       retryQueue: Array.isArray(value.retryQueue) ? value.retryQueue : [],
       favoriteIds,
+      examProgress,
+      activeExam: value.activeExam && typeof value.activeExam === "object" ? value.activeExam : null,
+      lastExamResult: value.lastExamResult && typeof value.lastExamResult === "object" ? value.lastExamResult : null,
     };
   }
 
@@ -106,10 +115,12 @@
       contentPromise = Promise.all([
         fetch("/static/data/questions.json").then((response) => response.json()),
         fetch("/static/data/topics.json").then((response) => response.json()),
-      ]).then(([questions, topics]) => ({
+        fetch("/static/data/exam_tickets.json").then((response) => response.json()),
+      ]).then(([questions, topics, tickets]) => ({
         questions: questions.questions.filter((question) => question.correct_option !== null),
         metadata: questions.metadata,
         topics: topics.topics,
+        tickets,
       }));
     }
     return contentPromise;

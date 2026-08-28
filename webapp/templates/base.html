@@ -37,10 +37,13 @@
     {% block content %}{% endblock %}
   </main>
 
-  {% if page not in ['login', 'register'] %}
+  {% if page not in ['login', 'register', 'exam'] %}
   <nav class="bottom-nav" aria-label="Navegación principal">
     <a href="{{ url_for('practice') }}" class="{% if page == 'practice' %}active{% endif %}">
       <span aria-hidden="true">▶</span><span>Practicar</span>
+    </a>
+    <a href="{{ url_for('exams') }}" class="{% if page == 'exams' %}active{% endif %}">
+      <span aria-hidden="true">◫</span><span>Simulacros</span>
     </a>
     <a href="{{ url_for('topics') }}" class="{% if page == 'topics' %}active{% endif %}">
       <span aria-hidden="true">▦</span><span>Temas</span>

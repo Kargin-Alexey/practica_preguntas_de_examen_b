@@ -7,7 +7,7 @@
     "source_pages": 153,
     "question_count": 460,
     "image_count": 275,
-    "anomaly_count": 2,
+    "anomaly_count": 1,
     "orphan_block_count": 0
   },
   "questions": [
@@ -4634,7 +4634,11 @@
         },
         {
           "label": "B",
-          "text": "Blanco. c. Rojo."
+          "text": "Blanco."
+        },
+        {
+          "label": "C",
+          "text": "Rojo."
         }
       ],
       "correct_option": "A",
@@ -9759,16 +9763,15 @@
           "text": "Falso."
         }
       ],
-      "correct_option": null,
+      "correct_option": "A",
       "detected_correct_options": [
-        "A",
-        "B"
+        "A"
       ],
       "source_page": 127,
       "id": 385,
       "section": "CAPÍTULO 3",
       "image": null,
-      "has_anomaly": true
+      "has_anomaly": false
     },
     {
       "question": "¿En qué parte del vehículo es conveniente poner el equipaje?",
