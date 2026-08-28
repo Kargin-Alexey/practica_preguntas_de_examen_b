@@ -150,6 +150,8 @@ activemq-data/
 # Environments
 .env
 .envrc
+# Local snapshots of third-party question banks and generated comparison reports.
+external_data/
 .venv
 env/
 venv/
@@ -202,6 +204,7 @@ cython_debug/
 # .vscode/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
+tmp/
 
 # Ruff stuff:
 .ruff_cache/

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Mapa de temas · Práctica B{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <span class="eyebrow">Tu mapa</span>
+  <h1>Temas</h1>
+  <p>Los temas con más errores aparecen primero. Lo que todavía no viste se muestra por separado.</p>
+</section>
+
+<section id="topics-summary" class="map-summary">
+  <div><strong id="mastered-total">0</strong><span>dominadas</span></div>
+  <div><strong id="gaps-total">0</strong><span>con errores</span></div>
+  <div><strong id="unseen-total">460</strong><span>sin practicar</span></div>
+</section>
+
+<section id="topics-list" class="topics-list" aria-live="polite">
+  <div class="question-placeholder">Armando tu mapa…</div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/topics.js') }}"></script>{% endblock %}

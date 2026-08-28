@@ -1,0 +1,15 @@
+services:
+  web:
+    build: .
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      APP_SECRET: "${APP_SECRET:-}"
+      DATABASE_PATH: /data/practica.sqlite3
+      PORT: 8000
+    volumes:
+      - practica-data:/data
+    restart: unless-stopped
+
+volumes:
+  practica-data:

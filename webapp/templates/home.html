@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Práctica B · Examen teórico CABA{% endblock %}
+{% block content %}
+<section class="hero-card">
+  <div class="eyebrow">Categoría B · CABA</div>
+  <h1>Practicá para el examen teórico</h1>
+  <p>Preguntas reales, práctica sin límites y repetición automática de tus errores.</p>
+  <a class="primary-action" href="{{ url_for('practice') }}">
+    <span class="action-icon">▶</span>
+    <span><strong id="practice-label">Empezar práctica</strong><small>Una pregunta a la vez</small></span>
+    <span aria-hidden="true">→</span>
+  </a>
+</section>
+
+<section class="home-grid" aria-label="Accesos principales">
+  <a class="home-tile" href="{{ url_for('exams') }}">
+    <span class="tile-icon tile-exam">◫</span>
+    <span><strong>Simulacros de examen</strong><small id="home-exams-copy">23 pruebas de 40 preguntas</small></span>
+    <span aria-hidden="true">›</span>
+  </a>
+  <a class="home-tile" href="{{ url_for('practice') }}?favoritos=1">
+    <span class="tile-icon tile-favorite">★</span>
+    <span><strong>Preguntas favoritas</strong><small id="home-favorites-copy">Todavía no guardaste preguntas</small></span>
+    <span aria-hidden="true">›</span>
+  </a>
+  <a class="home-tile" href="{{ url_for('topics') }}">
+    <span class="tile-icon tile-map">▦</span>
+    <span><strong>Mapa de temas</strong><small>Encontrá tus puntos débiles</small></span>
+    <span aria-hidden="true">›</span>
+  </a>
+  <a class="home-tile" href="{{ url_for('profile') }}">
+    <span class="tile-icon tile-profile">●</span>
+    <span><strong>Mi progreso</strong><small id="home-progress-copy">Todavía no respondiste preguntas</small></span>
+    <span aria-hidden="true">›</span>
+  </a>
+</section>
+
+{% if current_user %}
+<section class="account-card signed-card">
+  <div>
+    <span class="account-kicker">Progreso sincronizado</span>
+    <h2>Hola, {{ current_user['username'] }}</h2>
+    <p>Podés continuar desde cualquier dispositivo usando tu cuenta.</p>
+  </div>
+  <a class="secondary-button" href="{{ url_for('profile') }}">Ver perfil</a>
+</section>
+{% else %}
+<section class="account-card">
+  <span class="account-kicker">Guardá tu progreso</span>
+  <h2>Continuá desde cualquier dispositivo</h2>
+  <p>Creá un usuario y una contraseña. No necesitamos tu email ni otros datos.</p>
+  <div class="auth-actions">
+    <a class="secondary-button" href="{{ url_for('login') }}">Ingresar</a>
+    <a class="ghost-button" href="{{ url_for('register') }}">Crear cuenta</a>
+  </div>
+</section>
+{% endif %}
+
+<footer class="home-footer">
+  <span>Cuestionario CABA 2019</span>
+  <a href="{{ url_for('about') }}">Acerca del proyecto</a>
+</footer>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/home.js') }}"></script>{% endblock %}

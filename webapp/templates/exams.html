@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Simulacros · Práctica B{% endblock %}
+{% block content %}
+<section class="page-heading exam-page-heading">
+  <span class="eyebrow">Formato CABA</span>
+  <h1>Simulacros de examen</h1>
+  <p>23 simulacros fijos. Cada uno tiene 40 preguntas, 45 minutos y se aprueba con 34 respuestas correctas.</p>
+</section>
+
+<section class="exam-summary" aria-label="Progreso de simulacros">
+  <div><strong id="exams-passed">0</strong><span>aprobados</span></div>
+  <div><strong id="exams-completed">0</strong><span>realizados</span></div>
+  <button id="random-ticket" type="button"><strong>↝</strong><span>elegir al azar</span></button>
+</section>
+
+<section id="exam-ticket-list" class="exam-ticket-list" aria-live="polite">
+  <div class="question-placeholder">Preparando los simulacros…</div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/exams.js') }}"></script>{% endblock %}

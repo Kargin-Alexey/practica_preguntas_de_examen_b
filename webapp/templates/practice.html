@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Practicar · Práctica B{% endblock %}
+{% block shell_class %}practice-shell{% endblock %}
+{% block content %}
+<section class="practice-head">
+  <div>
+    <span id="practice-mode" class="eyebrow">Práctica general</span>
+    <h1><span id="answered-count">0</span> respondidas</h1>
+  </div>
+  <a class="icon-button" href="{{ url_for('home') }}" aria-label="Terminar práctica">×</a>
+</section>
+
+<section id="question-card" class="question-card" aria-live="polite">
+  <div class="question-placeholder">Preparando la práctica…</div>
+</section>
+
+<div id="practice-feedback" class="practice-feedback" hidden></div>
+<button id="next-question" class="next-button" type="button" hidden>Siguiente pregunta <span>→</span></button>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/practice.js') }}"></script>{% endblock %}
